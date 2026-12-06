@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'logic/game_provider.dart';
 import 'screens/home_screen.dart';
 import 'services/score_service.dart';
+import 'widgets/app_background.dart';
 
 void main() {
   runApp(const MemoryGameApp());
@@ -24,10 +25,14 @@ class MemoryGameApp extends StatelessWidget {
         title: 'Memory Game',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
-          colorSchemeSeed: Colors.indigo,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.indigo,
+            brightness: Brightness.dark,
+          ),
           useMaterial3: true,
+          scaffoldBackgroundColor: Colors.transparent,
         ),
-        home: const HomeScreen(),
+        home: const AppBackground(child: HomeScreen()),
       ),
     );
   }

@@ -4,8 +4,9 @@ import 'package:provider/provider.dart';
 import '../models/game_level.dart';
 import '../models/score_entry.dart';
 import '../services/score_service.dart';
+import '../widgets/app_background.dart';
 
-/// Тэргүүлэгчдийн жагсаалт. (Purevtulga)
+/// Тэргүүлэгчдийн жагсаалт (Glassmorphism + Од ба Сэдэв).
 class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({super.key});
 
@@ -28,50 +29,117 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Тэргүүлэгчид')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: SegmentedButton<GameLevel>(
-              segments: [
-                for (final l in GameLevel.values)
-                  ButtonSegment(value: l, label: Text(l.label)),
-              ],
-              selected: {_level},
-              onSelectionChanged: (s) => setState(() {
-                _level = s.first;
-                _future = _load();
-              }),
+    final theme = Theme.of(context);
+
+    return AppBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: const Text('Тэргүүлэгчид'),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: SegmentedButton<GameLevel>(
+                segments: [
+                  for (final l in GameLevel.values)
+                    ButtonSegment(value: l, label: Text(l.label)),
+                ],
+                selected: {_level},
+                onSelectionChanged: (s) => setState(() {
+                  _level = s.first;
+                  _future = _load();
+                }),
+              ),
             ),
-          ),
-          Expanded(
-            child: FutureBuilder<List<ScoreEntry>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final scores = snapshot.data ?? const [];
-                if (scores.isEmpty) {
-                  return const Center(child: Text('Одоогоор үр дүн алга'));
-                }
-                return ListView.builder(
-                  itemCount: scores.length,
-                  itemBuilder: (context, i) {
-                    final s = scores[i];
-                    return ListTile(
-                      leading: CircleAvatar(child: Text('${i + 1}')),
-                      title: Text('${s.moves} алхам'),
-                      subtitle: Text(formatSeconds(s.seconds)),
+            Expanded(
+              child: FutureBuilder<List<ScoreEntry>>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final scores = snapshot.data ?? const [];
+                  if (scores.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('🏆', style: TextStyle(fontSize: 54)),
+                          const SizedBox(height: 12),
+                          Text('Энэ түвшинд одоогоор рекорд алга',
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: Colors.white70,
+                              )),
+                        ],
+                      ),
                     );
-                  },
-                );
-              },
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: scores.length,
+                    itemBuilder: (context, i) {
+                      final s = scores[i];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.06),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 6),
+                          leading: CircleAvatar(
+                            backgroundColor: i == 0
+                                ? Colors.amber
+                                : Colors.white24,
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: i == 0 ? Colors.black : Colors.white,
+                              ),
+                            ),
+                          ),
+                          title: Row(
+                            children: [
+                              Text(s.playerName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  )),
+                              const SizedBox(width: 8),
+                              Text('${s.score} pts',
+                                  style: const TextStyle(
+                                    color: Colors.cyanAccent,
+                                    fontWeight: FontWeight.bold,
+                                  )),
+                            ],
+                          ),
+                          subtitle: Text(
+                              '${s.themeName} • ${s.moves} алхам • ${formatSeconds(s.seconds)}',
+                              style: const TextStyle(color: Colors.white70)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (int star = 1; star <= s.stars; star++)
+                                const Icon(Icons.star_rounded,
+                                    color: Colors.amber, size: 20),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

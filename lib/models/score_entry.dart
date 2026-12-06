@@ -5,18 +5,30 @@ class ScoreEntry {
     required this.moves,
     required this.seconds,
     required this.playedAt,
+    this.score = 0,
+    this.stars = 1,
+    this.themeName = 'Mobile Tech',
+    this.playerName = 'Player',
   });
 
   final String levelName;
   final int moves;
   final int seconds;
   final DateTime playedAt;
+  final int score;
+  final int stars; // 1-3 од
+  final String themeName;
+  final String playerName;
 
   Map<String, dynamic> toMap() => {
         'levelName': levelName,
         'moves': moves,
         'seconds': seconds,
         'playedAt': playedAt.toIso8601String(),
+        'score': score,
+        'stars': stars,
+        'themeName': themeName,
+        'playerName': playerName,
       };
 
   factory ScoreEntry.fromMap(Map<String, dynamic> map) => ScoreEntry(
@@ -24,6 +36,10 @@ class ScoreEntry {
         moves: map['moves'] as int,
         seconds: map['seconds'] as int,
         playedAt: DateTime.parse(map['playedAt'] as String),
+        score: (map['score'] as int?) ?? 0,
+        stars: (map['stars'] as int?) ?? 1,
+        themeName: (map['themeName'] as String?) ?? 'Mobile Tech',
+        playerName: (map['playerName'] as String?) ?? 'Player',
       );
 }
 

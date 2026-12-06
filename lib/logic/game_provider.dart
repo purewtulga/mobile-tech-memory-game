@@ -5,15 +5,10 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../models/game_level.dart';
+import '../models/game_theme.dart';
 import '../models/memory_card.dart';
 
-/// Memory Game-ийн бүх логик энд. (Dulguun)
-///
-/// Дүрэм:
-///  - Бүх карт арагшаа харсан. Нэг нэгээр нь 2 карт нээнэ.
-///  - Адилхан бол 2 карт алга болно (isMatched), өөр бол буцаж эргэнэ.
-///  - Бүх карт алга болбол хожно.
-///  - 2 карт шалгагдаж байх үед (isChecking) шинэ дарлтыг үл тооно.
+/// Memory Game-ийн сайжруулсан логик (Сэдэв, Pause, Hint, Score, Stars).
 class GameProvider extends ChangeNotifier {
   GameProvider({
     Random? random,
@@ -21,51 +16,64 @@ class GameProvider extends ChangeNotifier {
     this.mismatchDelay = const Duration(milliseconds: 800),
   }) : _random = random ?? Random();
 
-  /// Хамгийн олон хос (hard = 12) хүрэлцэх emoji.
-  static const List<String> symbols = [
-    '🐶', '🐱', '🐭', '🐹', '🐰', '🦊',
-    '🐻', '🐼', '🐨', '🐯', '🦁', '🐸',
-  ];
-
   final Random _random;
   final Duration matchDelay;
   final Duration mismatchDelay;
 
   GameLevel _level = GameLevel.medium;
+  GameTheme _theme = GameTheme.mobileTech;
+  String _playerName = 'Temka';
   List<MemoryCard> _cards = [];
   final List<int> _selected = [];
   int _moves = 0;
   int _seconds = 0;
   bool _isChecking = false;
   bool _isWon = false;
+  bool _isPaused = false;
+  bool _isHinting = false;
   Timer? _timer;
   bool _disposed = false;
-
-  // startGame дуудагдах бүрт нэмэгдэнэ. Хуучин тоглолтын хоцорсон
-  // шалгалт шинэ тоглолтыг эвдэхээс сэргийлнэ.
   int _round = 0;
 
   GameLevel get level => _level;
+  GameTheme get theme => _theme;
+  String get playerName => _playerName;
   UnmodifiableListView<MemoryCard> get cards => UnmodifiableListView(_cards);
   int get moves => _moves;
   int get seconds => _seconds;
   bool get isChecking => _isChecking;
   bool get isWon => _isWon;
+  bool get isPaused => _isPaused;
+  bool get isHinting => _isHinting;
+
+  /// Тоглоомын сэдэв солих
+  void setTheme(GameTheme theme) {
+    _theme = theme;
+    _notify();
+  }
 
   /// Шинэ тоглолт эхлүүлнэ: карт хольж, тоолуурыг тэглэнэ.
-  void startGame(GameLevel level) {
+  void startGame(GameLevel level, {GameTheme? customTheme, String? playerName}) {
     _round++;
     _timer?.cancel();
     _timer = null;
 
     _level = level;
+    if (customTheme != null) {
+      _theme = customTheme;
+    }
+    if (playerName != null) {
+      _playerName = playerName;
+    }
     _moves = 0;
     _seconds = 0;
     _isChecking = false;
     _isWon = false;
+    _isPaused = false;
+    _isHinting = false;
     _selected.clear();
 
-    final chosen = (List<String>.from(symbols)..shuffle(_random))
+    final chosen = (List<String>.from(_theme.symbols)..shuffle(_random))
         .take(level.pairs)
         .toList();
 
@@ -77,19 +85,50 @@ class GameProvider extends ChangeNotifier {
     cards.shuffle(_random);
     _cards = cards;
 
+    _startTimer();
+    _notify();
+  }
+
+  /// Тоглолтыг түр зогсоох / үргэлжлүүлэх
+  void togglePause() {
+    if (_isWon) return;
+    _isPaused = !_isPaused;
+    if (_isPaused) {
+      _timer?.cancel();
+      _timer = null;
+    } else {
+      _startTimer();
+    }
+    _notify();
+  }
+
+  /// 1.5 секундын турш бүх картыг харуулах Тусламж (Hint)
+  Future<void> useHint() async {
+    if (_isWon || _isChecking || _isPaused || _isHinting) return;
+    _isHinting = true;
+    for (final c in _cards) {
+      if (!c.isMatched) c.isHintRevealed = true;
+    }
+    _notify();
+
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    if (_disposed) return;
+
+    for (final c in _cards) {
+      c.isHintRevealed = false;
+    }
+    _isHinting = false;
     _notify();
   }
 
   /// [index] дугаартай картыг дарахад дуудагдана.
-  /// Хоёр дахь карт дээр шалгалт дуустал хүлээж буцна (тест хийхэд тохиромжтой).
   Future<void> onCardTap(int index) async {
-    if (_isWon || _isChecking) return; // түгжээ
+    if (_isWon || _isChecking || _isPaused || _isHinting) return;
     if (index < 0 || index >= _cards.length) return;
 
     final card = _cards[index];
     if (card.isFaceUp || card.isMatched) return;
 
-    _startTimerIfNeeded();
     card.isFaceUp = true;
     _selected.add(index);
 
@@ -98,7 +137,6 @@ class GameProvider extends ChangeNotifier {
       return;
     }
 
-    // Хоёр дахь карт: алхам +1, түгжээ тавина.
     _moves++;
     _isChecking = true;
     _notify();
@@ -129,11 +167,29 @@ class GameProvider extends ChangeNotifier {
     _notify();
   }
 
-  void _startTimerIfNeeded() {
-    if (_timer != null || _isWon) return;
+  /// Нийт оноо бодох: (Хосын тоо * 200) - (Алхам * 10) - (Секунд * 5)
+  int calculateScore() {
+    final base = _level.pairs * 300;
+    final movePenalty = _moves * 10;
+    final timePenalty = _seconds * 3;
+    return max(100, base - movePenalty - timePenalty);
+  }
+
+  /// Оддын үнэлгээ (1-3 од)
+  int calculateStars() {
+    final optimalMoves = _level.pairs;
+    if (_moves <= optimalMoves * 1.5) return 3;
+    if (_moves <= optimalMoves * 2.2) return 2;
+    return 1;
+  }
+
+  void _startTimer() {
+    if (_timer != null || _isWon || _isPaused) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      _seconds++;
-      _notify();
+      if (!_isPaused && !_isWon) {
+        _seconds++;
+        _notify();
+      }
     });
   }
 
