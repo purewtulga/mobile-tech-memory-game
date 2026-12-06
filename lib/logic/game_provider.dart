@@ -8,7 +8,7 @@ import '../models/game_level.dart';
 import '../models/game_theme.dart';
 import '../models/memory_card.dart';
 
-/// Memory Game-ийн сайжруулсан логик (Сэдэв, Pause, Hint, Score, Stars).
+/// Memory Game-ийн логик (Сэдэв, Pause, Hint, Score, Stars).
 class GameProvider extends ChangeNotifier {
   GameProvider({
     Random? random,
@@ -16,13 +16,19 @@ class GameProvider extends ChangeNotifier {
     this.mismatchDelay = const Duration(milliseconds: 800),
   }) : _random = random ?? Random();
 
+  /// Нэг тоглолтод ашиглаж болох Hint-ийн дээд тоо.
+  static const int maxHints = 3;
+
+  /// Hint бүрийн оноо хасалт.
+  static const int hintPenalty = 50;
+
   final Random _random;
   final Duration matchDelay;
   final Duration mismatchDelay;
 
   GameLevel _level = GameLevel.medium;
   GameTheme _theme = GameTheme.mobileTech;
-  String _playerName = 'Temka';
+  String _playerName = 'Тоглогч';
   List<MemoryCard> _cards = [];
   final List<int> _selected = [];
   int _moves = 0;
@@ -31,6 +37,7 @@ class GameProvider extends ChangeNotifier {
   bool _isWon = false;
   bool _isPaused = false;
   bool _isHinting = false;
+  int _hintsUsed = 0;
   Timer? _timer;
   bool _disposed = false;
   int _round = 0;
@@ -45,6 +52,8 @@ class GameProvider extends ChangeNotifier {
   bool get isWon => _isWon;
   bool get isPaused => _isPaused;
   bool get isHinting => _isHinting;
+  int get hintsUsed => _hintsUsed;
+  int get hintsLeft => maxHints - _hintsUsed;
 
   /// Тоглоомын сэдэв солих
   void setTheme(GameTheme theme) {
@@ -71,6 +80,7 @@ class GameProvider extends ChangeNotifier {
     _isWon = false;
     _isPaused = false;
     _isHinting = false;
+    _hintsUsed = 0;
     _selected.clear();
 
     final chosen = (List<String>.from(_theme.symbols)..shuffle(_random))
@@ -102,17 +112,23 @@ class GameProvider extends ChangeNotifier {
     _notify();
   }
 
-  /// 1.5 секундын турш бүх картыг харуулах Тусламж (Hint)
+  /// 1.5 секундын турш бүх картыг харуулах Тусламж (Hint).
+  ///
+  /// Нэг тоглолтод [maxHints] удаа ашиглаж болно, бүр оноо хасна.
   Future<void> useHint() async {
     if (_isWon || _isChecking || _isPaused || _isHinting) return;
+    if (_hintsUsed >= maxHints) return;
+    _hintsUsed++;
     _isHinting = true;
+    final round = _round;
     for (final c in _cards) {
       if (!c.isMatched) c.isHintRevealed = true;
     }
     _notify();
 
     await Future<void>.delayed(const Duration(milliseconds: 1500));
-    if (_disposed) return;
+    // Хугацаа дундуур шинэ тоглолт эхэлсэн бол шинэ төлөвт хүрэхгүй.
+    if (_disposed || round != _round) return;
 
     for (final c in _cards) {
       c.isHintRevealed = false;
@@ -167,12 +183,14 @@ class GameProvider extends ChangeNotifier {
     _notify();
   }
 
-  /// Нийт оноо бодох: (Хосын тоо * 200) - (Алхам * 10) - (Секунд * 5)
+  /// Нийт оноо: (Хосын тоо * 300) - (Алхам * 10) - (Секунд * 3) - (Hint * 50).
+  /// Доод хязгаар нь 100.
   int calculateScore() {
     final base = _level.pairs * 300;
     final movePenalty = _moves * 10;
     final timePenalty = _seconds * 3;
-    return max(100, base - movePenalty - timePenalty);
+    final hintCost = _hintsUsed * hintPenalty;
+    return max(100, base - movePenalty - timePenalty - hintCost);
   }
 
   /// Оддын үнэлгээ (1-3 од)

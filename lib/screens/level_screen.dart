@@ -15,6 +15,7 @@ class LevelScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dialogContext) => PlayerNameDialog(
+        initialName: context.read<GameProvider>().playerName,
         onStart: (name) {
           Navigator.of(dialogContext).pop(); // диалогийг хаах
           context.read<GameProvider>().startGame(level, playerName: name);
@@ -45,7 +46,7 @@ class LevelScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.08),
+                color: Colors.white.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Colors.white12),
               ),
@@ -78,7 +79,7 @@ class LevelScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Card(
-                  color: Colors.white.withOpacity(0.06),
+                  color: Colors.white.withValues(alpha: 0.06),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),

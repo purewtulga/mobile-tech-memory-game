@@ -62,6 +62,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   if (snapshot.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
                   }
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Text('Оноог ачаалж чадсангүй',
+                          style: theme.textTheme.bodyLarge
+                              ?.copyWith(color: Colors.white70)),
+                    );
+                  }
                   final scores = snapshot.data ?? const [];
                   if (scores.isEmpty) {
                     return Center(
@@ -86,7 +93,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 10),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.06),
+                          color: Colors.white.withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: Colors.white12),
                         ),

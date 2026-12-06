@@ -15,34 +15,38 @@ class CardWidget extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isFlipped = card.isVisible;
 
-    return AnimatedOpacity(
-      opacity: card.isMatched ? 0.0 : 1.0,
-      duration: const Duration(milliseconds: 300),
-      child: IgnorePointer(
-        ignoring: card.isMatched,
-        child: GestureDetector(
-          onTap: onTap,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 0, end: isFlipped ? 1 : 0),
-            duration: const Duration(milliseconds: 350),
-            builder: (context, value, child) {
-              final angle = value * math.pi;
-              final showFront = angle >= math.pi / 2;
+    return Semantics(
+      button: true,
+      label: isFlipped ? 'Карт: ${card.symbol}' : 'Хаалттай карт',
+      child: AnimatedOpacity(
+        opacity: card.isMatched ? 0.0 : 1.0,
+        duration: const Duration(milliseconds: 300),
+        child: IgnorePointer(
+          ignoring: card.isMatched,
+          child: GestureDetector(
+            onTap: onTap,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: isFlipped ? 1 : 0),
+              duration: const Duration(milliseconds: 350),
+              builder: (context, value, child) {
+                final angle = value * math.pi;
+                final showFront = angle >= math.pi / 2;
 
-              return Transform(
-                transform: Matrix4.identity()
-                  ..setEntry(3, 2, 0.001) // perspective
-                  ..rotateY(angle),
-                alignment: Alignment.center,
-                child: showFront
-                    ? Transform(
-                        transform: Matrix4.identity()..rotateY(math.pi),
-                        alignment: Alignment.center,
-                        child: _buildFront(scheme, card.symbol),
-                      )
-                    : _buildBack(scheme),
-              );
-            },
+                return Transform(
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.001) // perspective
+                    ..rotateY(angle),
+                  alignment: Alignment.center,
+                  child: showFront
+                      ? Transform(
+                          transform: Matrix4.identity()..rotateY(math.pi),
+                          alignment: Alignment.center,
+                          child: _buildFront(scheme, card.symbol),
+                        )
+                      : _buildBack(scheme),
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -60,7 +64,7 @@ class CardWidget extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: scheme.primary.withOpacity(0.3),
+            color: scheme.primary.withValues(alpha: 0.3),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -80,10 +84,10 @@ class CardWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.primary.withOpacity(0.5), width: 2),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.5), width: 2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 6,
             offset: const Offset(0, 3),
           ),

@@ -105,4 +105,56 @@ void main() {
     expect(game.isWon, isFalse);
     expect(game.cards.every((c) => !c.isFaceUp && !c.isMatched), isTrue);
   });
+
+  test('Hint: дээд тоо хүртэл ашиглаж, оноо хасна', () async {
+    game.startGame(GameLevel.easy);
+    final before = game.calculateScore();
+    await game.useHint();
+    expect(game.hintsUsed, 1);
+    expect(game.hintsLeft, GameProvider.maxHints - 1);
+    expect(game.isHinting, isFalse);
+    expect(game.cards.every((c) => !c.isHintRevealed), isTrue);
+    expect(game.calculateScore(), before - GameProvider.hintPenalty);
+
+    await game.useHint();
+    await game.useHint();
+    await game.useHint(); // хязгаараас хэтэрсэн, үл тооно
+    expect(game.hintsUsed, GameProvider.maxHints);
+  });
+
+  test('Hint явагдаж байхад шинэ тоглолт эхлэхэд шинэ төлөв эвдрэхгүй', () async {
+    game.startGame(GameLevel.easy);
+    final pending = game.useHint();
+    game.startGame(GameLevel.easy);
+    expect(game.hintsUsed, 0);
+    await pending;
+    expect(game.hintsUsed, 0);
+    expect(game.isHinting, isFalse);
+  });
+
+  test('Pause үед карт дарж болохгүй', () async {
+    game.startGame(GameLevel.easy);
+    game.togglePause();
+    await game.onCardTap(0);
+    expect(game.cards[0].isFaceUp, isFalse);
+    game.togglePause();
+    await game.onCardTap(0);
+    expect(game.cards[0].isFaceUp, isTrue);
+  });
+
+  test('Оноо ба од: хамгийн сайн тоглолт 3 од, доод хязгаар 100', () async {
+    game.startGame(GameLevel.easy);
+    for (var pairId = 0; pairId < GameLevel.easy.pairs; pairId++) {
+      final idx = [
+        for (var i = 0; i < game.cards.length; i++)
+          if (game.cards[i].pairId == pairId) i
+      ];
+      await game.onCardTap(idx[0]);
+      await game.onCardTap(idx[1]);
+    }
+    expect(game.calculateStars(), 3);
+    expect(game.calculateScore(),
+        GameLevel.easy.pairs * 300 - GameLevel.easy.pairs * 10);
+    expect(game.calculateScore(), greaterThanOrEqualTo(100));
+  });
 }
