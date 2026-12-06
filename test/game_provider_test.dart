@@ -8,6 +8,7 @@ GameProvider makeGame() => GameProvider(
       random: Random(1),
       matchDelay: const Duration(milliseconds: 1),
       mismatchDelay: const Duration(milliseconds: 1),
+      enablePreview: false, // бусад тестэд цээжлэх үе шатгүй
     );
 
 int partnerOf(GameProvider g, int i) => g.cards.indexWhere(
@@ -94,6 +95,54 @@ void main() {
     }
     expect(game.isWon, isTrue);
     expect(game.moves, GameLevel.easy.pairs);
+  });
+
+  test('цээжлэх үед бүх карт ил, дарахыг хаана; дараа нь хаагдана', () async {
+    final g = GameProvider(
+      random: Random(1),
+      previewDuration: const Duration(milliseconds: 40),
+    );
+    g.startGame(GameLevel.easy);
+    expect(g.isPreviewing, isTrue);
+    expect(g.cards.every((c) => c.isVisible), isTrue);
+
+    await g.onCardTap(0); // цээжлэх үед үл тооно
+    expect(g.cards[0].isFaceUp, isFalse);
+    expect(g.moves, 0);
+
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(g.isPreviewing, isFalse);
+    expect(g.cards.every((c) => !c.isVisible), isTrue);
+
+    await g.onCardTap(0); // одоо дарж болно
+    expect(g.cards[0].isFaceUp, isTrue);
+    g.dispose();
+  });
+
+  test('skipPreview цээжлэх үеийг шууд дуусгана', () {
+    final g = GameProvider(
+      random: Random(1),
+      previewDuration: const Duration(seconds: 10),
+    );
+    g.startGame(GameLevel.easy);
+    expect(g.isPreviewing, isTrue);
+    g.skipPreview();
+    expect(g.isPreviewing, isFalse);
+    expect(g.cards.every((c) => !c.isVisible), isTrue);
+    g.dispose();
+  });
+
+  test('цээжлэх үед Hint ба Pause ажиллахгүй', () async {
+    final g = GameProvider(
+      random: Random(1),
+      previewDuration: const Duration(seconds: 10),
+    );
+    g.startGame(GameLevel.easy);
+    await g.useHint();
+    expect(g.isHinting, isFalse);
+    g.togglePause();
+    expect(g.isPaused, isFalse);
+    g.dispose();
   });
 
   test('startGame тоолуур, алхамыг тэглэнэ', () async {
