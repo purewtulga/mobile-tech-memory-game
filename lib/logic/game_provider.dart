@@ -14,11 +14,19 @@ class GameProvider extends ChangeNotifier {
     Random? random,
     this.matchDelay = const Duration(milliseconds: 500),
     this.mismatchDelay = const Duration(milliseconds: 800),
+    this.enablePreview = true,
+    this.previewDuration,
   }) : _random = random ?? Random();
 
   final Random _random;
   final Duration matchDelay;
   final Duration mismatchDelay;
+
+  /// true бол тоглоом эхлэхэд бүх карт түр нээлттэй байна (цээжлэх үе).
+  final bool enablePreview;
+
+  /// Цээжлэх хугацаа. null бол түвшнээс хамаарна (Хялбар 3, Дунд 5, Хэцүү 8 сек).
+  final Duration? previewDuration;
 
   GameLevel _level = GameLevel.medium;
   GameTheme _theme = GameTheme.mobileTech;
@@ -35,6 +43,12 @@ class GameProvider extends ChangeNotifier {
   bool _disposed = false;
   int _round = 0;
 
+  // Цээжлэх үе: бүх карт ил, дарах боломжгүй, цаг явахгүй.
+  bool _isPreviewing = false;
+  int _previewLeft = 0;
+  Timer? _previewEndTimer;
+  Timer? _previewTickTimer;
+
   GameLevel get level => _level;
   GameTheme get theme => _theme;
   String get playerName => _playerName;
@@ -45,6 +59,8 @@ class GameProvider extends ChangeNotifier {
   bool get isWon => _isWon;
   bool get isPaused => _isPaused;
   bool get isHinting => _isHinting;
+  bool get isPreviewing => _isPreviewing;
+  int get previewSecondsLeft => _previewLeft;
 
   /// Тоглоомын сэдэв солих
   void setTheme(GameTheme theme) {
@@ -57,6 +73,7 @@ class GameProvider extends ChangeNotifier {
     _round++;
     _timer?.cancel();
     _timer = null;
+    _cancelPreviewTimers();
 
     _level = level;
     if (customTheme != null) {
@@ -71,6 +88,8 @@ class GameProvider extends ChangeNotifier {
     _isWon = false;
     _isPaused = false;
     _isHinting = false;
+    _isPreviewing = false;
+    _previewLeft = 0;
     _selected.clear();
 
     final chosen = (List<String>.from(_theme.symbols)..shuffle(_random))
@@ -85,13 +104,65 @@ class GameProvider extends ChangeNotifier {
     cards.shuffle(_random);
     _cards = cards;
 
+    if (enablePreview) {
+      _beginPreview();
+    } else {
+      _startTimer();
+    }
+    _notify();
+  }
+
+  Duration _defaultPreview(GameLevel level) {
+    switch (level) {
+      case GameLevel.easy:
+        return const Duration(seconds: 3);
+      case GameLevel.medium:
+        return const Duration(seconds: 5);
+      case GameLevel.hard:
+        return const Duration(seconds: 8);
+    }
+  }
+
+  /// Бүх картыг түр ил болгоно. Хугацаа дуусмагц хаагдаж, цаг эхэлнэ.
+  void _beginPreview() {
+    final total = previewDuration ?? _defaultPreview(_level);
+    _isPreviewing = true;
+    _previewLeft = (total.inMilliseconds / 1000).ceil();
+    for (final c in _cards) {
+      c.isHintRevealed = true; // isVisible нь үүгээр ил болно
+    }
+    _previewTickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_previewLeft > 1) {
+        _previewLeft--;
+        _notify();
+      }
+    });
+    _previewEndTimer = Timer(total, skipPreview);
+  }
+
+  /// Цээжлэх үеийг дуусгаж (эсвэл алгасаж) картуудыг хаан, цагийг эхлүүлнэ.
+  void skipPreview() {
+    if (!_isPreviewing) return;
+    _cancelPreviewTimers();
+    _isPreviewing = false;
+    _previewLeft = 0;
+    for (final c in _cards) {
+      c.isHintRevealed = false;
+    }
     _startTimer();
     _notify();
   }
 
+  void _cancelPreviewTimers() {
+    _previewEndTimer?.cancel();
+    _previewTickTimer?.cancel();
+    _previewEndTimer = null;
+    _previewTickTimer = null;
+  }
+
   /// Тоглолтыг түр зогсоох / үргэлжлүүлэх
   void togglePause() {
-    if (_isWon) return;
+    if (_isWon || _isPreviewing) return;
     _isPaused = !_isPaused;
     if (_isPaused) {
       _timer?.cancel();
@@ -104,7 +175,7 @@ class GameProvider extends ChangeNotifier {
 
   /// 1.5 секундын турш бүх картыг харуулах Тусламж (Hint)
   Future<void> useHint() async {
-    if (_isWon || _isChecking || _isPaused || _isHinting) return;
+    if (_isWon || _isChecking || _isPaused || _isHinting || _isPreviewing) return;
     _isHinting = true;
     for (final c in _cards) {
       if (!c.isMatched) c.isHintRevealed = true;
@@ -123,7 +194,7 @@ class GameProvider extends ChangeNotifier {
 
   /// [index] дугаартай картыг дарахад дуудагдана.
   Future<void> onCardTap(int index) async {
-    if (_isWon || _isChecking || _isPaused || _isHinting) return;
+    if (_isWon || _isChecking || _isPaused || _isHinting || _isPreviewing) return;
     if (index < 0 || index >= _cards.length) return;
 
     final card = _cards[index];
@@ -201,6 +272,7 @@ class GameProvider extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _cancelPreviewTimers();
     super.dispose();
   }
 }
