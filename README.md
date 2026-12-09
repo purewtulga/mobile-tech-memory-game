@@ -3,7 +3,7 @@
 Flutter + Provider дээр бүтсэн санах ойн карт тоглоом. Карт эргүүлж хос олно.
 
 - Figma загвар: https://www.figma.com/design/6fSArYKdWqCpE3OwKGGLXC
-- [MemoryGame_PPT.pptx](https://github.com/user-attachments/files/35799854/MemoryGame_PPT.pptx)
+- [MemoryGame_PPT https://1drv.ms/p/c/f59d68a676531cf0/IQB-mmn5hCIsSK5ofBRz0TdEAbAXI1WqUF_NasMvFZz43gI?e=SkRhTF
 
 ## Боломжууд
 
